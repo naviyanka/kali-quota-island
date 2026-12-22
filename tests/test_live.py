@@ -95,8 +95,9 @@ class LiveTests(unittest.TestCase):
 
     def test_auth_failure_and_env(self):
         from island.live import Claude
-        with patch.dict(os.environ, {"OPENAI_API_KEY":"SECRET"}), patch("island.live.subprocess.run") as run:
-            run.return_value.stdout = b'{"loggedIn":false,"email":"SECRET"}'
+        with patch.dict(os.environ, {"OPENAI_API_KEY":"SECRET"}), patch("island.live.subprocess.Popen") as run:
+            run.return_value.__enter__.return_value.communicate.return_value = (
+                b'{"loggedIn":false,"email":"SECRET"}', None)
             q = Claude(300).refresh(NOW)
             self.assertFalse(q.authenticated)
             self.assertNotIn("SECRET", repr(q))

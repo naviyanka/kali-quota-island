@@ -1,9 +1,12 @@
 """Local Herdr metadata only. The sole write action is an explicit agent click."""
 import json
+import os
+import socket
+import struct
 from dataclasses import dataclass
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QProcess, QTimer, pyqtSignal
+from PyQt6.QtCore import QObject, QProcess, QProcessEnvironment, QTimer, pyqtSignal
 from PyQt6.QtNetwork import QLocalSocket
 
 STATES = {"working": "Working", "idle": "Idle", "done": "Completed", "blocked": "Input needed"}
@@ -144,7 +147,18 @@ class Channel(QObject):
                 failed()
 
         packet = json.dumps(dict(id=slot, method=method, params=params)).encode()+b"\n"
-        sock.connected.connect(lambda: sock.write(packet))
+        def connected():
+            try:
+                with socket.fromfd(int(sock.socketDescriptor()), socket.AF_UNIX, socket.SOCK_STREAM) as peer:
+                    creds = peer.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12)
+                    if struct.unpack("iII", creds)[1] == os.getuid():
+                        sock.write(packet)
+                        return
+            except OSError:
+                pass
+            failed()
+
+        sock.connected.connect(connected)
         sock.readyRead.connect(receive)
         sock.errorOccurred.connect(failed)
         sock.disconnected.connect(failed)
@@ -180,6 +194,11 @@ class Herdr(QObject):
         self.channels = {}
         self.sessions = []
         self.process = QProcess(self)
+        env = QProcessEnvironment()
+        for key in ("HOME", "PATH", "LANG", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR", "HERDR_CONFIG_PATH"):
+            if key in os.environ:
+                env.insert(key, os.environ[key])
+        self.process.setProcessEnvironment(env)
         self.process.setStandardErrorFile(QProcess.nullDevice())
         self.process.finished.connect(self.finished)
         self.process.errorOccurred.connect(lambda: self.apply({}))
@@ -225,5 +244,7 @@ class Herdr(QObject):
     def stop(self):
         self.timer.stop()
         self.timeout.stop()
-        self.process.kill()
+        if self.process.state() != QProcess.ProcessState.NotRunning:
+            self.process.kill()
+            self.process.waitForFinished(1000)
         self.apply({})

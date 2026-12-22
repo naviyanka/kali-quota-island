@@ -140,7 +140,7 @@ def failure(name, error, at):
         headers.get("retry-after"), headers.get("Retry-After"), match and match[1]))
     if re.search(r"\b429\b|too many requests|rate.limit", message):
         return missing(name, "Rate limited", retry=retry)
-    if re.search(r"\b401\b|unauthorized|not logged in|login required|authentication required|not authenticated", message):
+    if re.search(r"\b401\b|unauthorized|not logged in|login required|authentication required|not authenticated|expired (?:access )?token|token expired|refresh token|sign in again", message):
         return missing(name, "Sign in", False, retry)
     if re.search(r"\b50[0234]\b|connection|timed? ?out|network|dns|sending request", message):
         return missing(name, "Offline", retry=retry)
@@ -154,7 +154,26 @@ def cli_env():
             "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS") if k in os.environ}
 
 
-class Claude:
+class CLI:
+    """Own and cancel only the subprocess launched by this adapter."""
+    child = None
+    stopped = False
+
+    def cancel(self):
+        self.stopped = True
+        proc = self.child
+        if proc:
+            proc.kill()
+
+    def start(self, args, **kwargs):
+        proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **kwargs)
+        self.child = proc
+        if self.stopped:
+            proc.kill()
+        return proc
+
+
+class Claude(CLI):
     name = "Claude Code"
 
     def __init__(self, interval):
@@ -163,10 +182,13 @@ class Claude:
     def refresh(self, at):
         env = dict(cli_env(), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
         try:
-            check = subprocess.run(["claude", "auth", "status", "--json"], cwd="/", env=env,
-                                   stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                   stderr=subprocess.DEVNULL, timeout=6)
-            auth = obj(json.loads(check.stdout))
+            with self.start(["claude", "auth", "status", "--json"], cwd="/", env=env,
+                            stdin=subprocess.DEVNULL) as proc:
+                try:
+                    auth = obj(json.loads(proc.communicate(timeout=6)[0]))
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
         except (OSError, ValueError, subprocess.TimeoutExpired):
             return missing(self.name)
         if auth.get("loggedIn") is False:
@@ -210,7 +232,7 @@ def rpc(proc):
     return receive(2)
 
 
-class Codex:
+class Codex(CLI):
     name = "Codex"
 
     def refresh(self, at):
@@ -218,8 +240,7 @@ class Codex:
             with tempfile.TemporaryDirectory() as tmp:
                 args = ["codex", "app-server", "--listen", "stdio://", "--log-dir", tmp,
                         "-c", "analytics.enabled=false", "-c", "feedback.enabled=false"]
-                with subprocess.Popen(args, cwd=tmp, env=cli_env(), stdin=subprocess.PIPE,
-                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc:
+                with self.start(args, cwd=tmp, env=cli_env(), stdin=subprocess.PIPE) as proc:
                     try:
                         msg = rpc(proc)
                     finally:

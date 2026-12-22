@@ -70,6 +70,9 @@ class Monitor(QObject):
     def __init__(self, parent, providers, interval):
         super().__init__(parent)
         self.providers = providers
+        self.stopped = False
+        self.pool = QThreadPool(self)
+        self.pool.setMaxThreadCount(2)
         self.interval = max(30, interval)
         self.gates = [Gate(self.interval) for p in providers]
         self.results = [missing(p.name, "Checking") for p in providers]
@@ -89,9 +92,11 @@ class Monitor(QObject):
         return f"Wait {wait}s" if wait < 60 else "Backoff"
 
     def poll(self, manual=False):
+        if self.stopped:
+            return
         for i, gate in enumerate(self.gates):
             if gate.begin(monotonic(), manual):
-                QThreadPool.globalInstance().start(Fetch(i, self.providers[i], self.done))
+                self.pool.start(Fetch(i, self.providers[i], self.done))
         self.schedule()
 
     def schedule(self):
@@ -102,6 +107,8 @@ class Monitor(QObject):
             self.timer.stop()
 
     def receive(self, index, q):
+        if self.stopped:
+            return
         self.gates[index].finish(monotonic(), q)
         previous = self.results[index]
         if previous.last_success and q.error in ("Offline", "Rate limited"):
@@ -110,3 +117,28 @@ class Monitor(QObject):
         self.results[index] = q
         self.schedule()
         self.parent().tick()
+
+    def configure(self, interval):
+        self.interval = max(30, interval)
+        for gate, provider in zip(self.gates, self.providers):
+            if not gate.failures and not gate.busy:
+                gate.due += self.interval - gate.interval
+            gate.interval = self.interval
+            if hasattr(provider, "interval"):
+                provider.interval = self.interval
+        self.schedule()
+
+    def resume(self, slept):
+        for gate in self.gates:
+            gate.due -= slept
+            gate.earliest -= slept
+        self.poll()
+
+    def stop(self):
+        self.stopped = True
+        self.timer.stop()
+        self.pool.clear()
+        for provider in self.providers:
+            if hasattr(provider, "cancel"):
+                provider.cancel()
+        self.pool.waitForDone()
