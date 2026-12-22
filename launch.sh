@@ -1,4 +1,4 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-exec python3 -m island "$@"
+exec python3 -B -m island "$@"

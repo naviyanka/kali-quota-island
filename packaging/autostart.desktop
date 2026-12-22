@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NVLabs AI Island
+Exec=nvlabs-ai-island
+Icon=utilities-system-monitor
+Terminal=false
+Hidden=true
+X-GNOME-Autostart-enabled=false
