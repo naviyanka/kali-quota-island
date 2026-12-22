@@ -1,6 +1,6 @@
 # User deployment · v0.1.0
 
-The local deployment tag identifies this accepted checkout. The optional Phase 4 Debian build retains its own 0.4.0 package metadata. No package installation is needed.
+The local deployment tag identifies this accepted checkout. The optional Debian build uses the public release version, currently 0.1.1. No package installation is needed.
 
 ## Install and enable login startup
 

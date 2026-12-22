@@ -1,58 +1,148 @@
-# NVLabs AI Island
+<p align="center"><img src="docs/logo.svg" width="320" alt="NVLabs AI Island logo"></p>
 
-A native PyQt6 desktop quota display for XFCE on X11. Live mode shows five-hour subscription usage. Claude needs an opt-in status-line sample. Live mode reads local Herdr activity. The images below show Phase 4 demo data.
+<h1 align="center">NVLabs AI Island</h1>
 
-![Collapsed island](screenshots/collapsed.png)
+<p align="center">Claude Code and Codex subscription quotas, plus Herdr agent activity, in a small island at the top of your XFCE desktop.</p>
 
-![Expanded dashboard](screenshots/expanded.png) ![Settings](screenshots/settings.png)
+<p align="center">
+<img src="https://img.shields.io/badge/platform-Linux%20%C2%B7%20X11-34496B" alt="Platform: Linux on X11">
+<img src="https://img.shields.io/badge/tested%20on-XFCE%204.20-34496B" alt="Tested on XFCE 4.20">
+<img src="https://img.shields.io/badge/tested%20with-Python%203.14-34496B" alt="Tested with Python 3.14">
+<img src="https://img.shields.io/badge/UI-PyQt6-34496B" alt="Built with PyQt6">
+</p>
 
-## Launch
+![Collapsed island in an XFCE top panel, simulated data](docs/screenshots/panel-collapsed.png)
 
-From the project directory, run as your desktop user.
+> Independent community project. Not affiliated with or endorsed by NVIDIA, Anthropic, OpenAI or Herdr. Product names belong to their owners.
+
+## Features
+
+- Five-hour and weekly usage for Claude Code and Codex, with reset countdowns.
+- Live Herdr sessions and agents. Click an agent to focus its pane.
+- Expands on hover, pins on click, and hides for fullscreen windows.
+- Desktop alerts for quota thresholds, resets and agents that need input.
+- Built-in settings for layout, data, style and alerts.
+- Clear stale, offline and unknown states instead of guessed numbers.
+- Demo mode that calls no provider CLI.
+
+## Screenshots
+
+All screenshots show the real application running with **simulated data**, marked by its Demo badge. They were captured on an isolated virtual XFCE desktop.
+
+| Dashboard | Settings |
+|---|---|
+| ![Expanded quota dashboard, simulated data](docs/screenshots/dashboard.png) | ![Settings, Layout tab, in demo mode](docs/screenshots/settings.png) |
+
+| Quota warning (simulated) | Quota exhausted (simulated) |
+|---|---|
+| ![Both providers in the warning state, simulated data](docs/screenshots/warning.png) | ![Both providers exhausted, simulated data](docs/screenshots/exhausted.png) |
+
+**Herdr activity (simulated)**
+
+<img src="docs/screenshots/herdr.png" width="344" alt="Herdr section with one working and one idle agent, simulated data">
+
+## Requirements
+
+| | Tested | Not tested |
+|---|---|---|
+| Distribution | Kali Rolling 2026.4 | Other distributions, including Debian and Ubuntu |
+| Desktop | XFCE 4.20 with XFWM | GNOME, KDE Plasma and others |
+| Display | X11, one 1920×1080 monitor at scale 1 | Wayland, multiple physical monitors |
+| Python | 3.14 with PyQt6 6.12 and python-xlib | Older versions |
+
+Install the system packages:
 
 ```sh
-./launch.sh                     # Live
-./launch.sh --demo              # Simulated, no CLI calls
-./launch.sh --scenario warning  # Explicit demo scenario
+sudo apt install python3-pyqt6 python3-pyqt6.qtsvg python3-xlib libnotify-bin
 ```
 
-A second launch exits while another instance holds the user state lock. Demo scenarios include normal, [warning](screenshots/warning.png), [exhausted](screenshots/exhausted.png), [offline](screenshots/offline.png), [stale](screenshots/stale.png) and [unknown](screenshots/unknown.png).
+Qt also needs its xcb platform plugin and libxcb-cursor. Live data was tested with codex 0.179.0, claude 2.1.356 and herdr 0.9.5 on PATH. Each one is optional, and demo mode needs none of them.
 
-- Hover to expand, leave to collapse. Click to pin open and take focus, click again to unpin. With hover off, click expands or collapses. Escape unpins and collapses while focused. Right-click to quit.
-- The gear opens the editor. Apply saves and updates the island. Defaults fills the editor, and Cancel discards changes. Hover for authentication state, each provider’s observation time and extra quota windows. The footer shows the newest successful sample across visible providers. The Live badge identifies the mode. Each card reports its own state.
-- Refresh requests eligible providers. Live checks have a 30-second minimum interval. Failed checks back off exponentially up to one hour or the configured interval if longer. A longer provider retry delay wins when the CLI exposes it. Manual refresh cannot skip the wait. Demo refresh replays the simulation.
+## Install
 
-## Live data
+Choose one method. Neither enables login startup.
 
-**Codex** uses the installed ChatGPT-authenticated CLI. The app starts a short-lived stdio app-server, requests subscription limits and closes only that process. It does not start a thread or send prompts. No setup is required for an existing supported login.
-
-**Claude Code** exposes rate limits through its status line after a normal response in a subscribed session. To supply data for a new interactive session, run this optional command in your working directory.
+**Debian package.** Download the `.deb` and `SHA256SUMS` from [Releases](https://github.com/naviyanka/NVLabs-AI-Island/releases), then run:
 
 ```sh
-~/nvlabs-ai-island/claude-with-island
+sha256sum -c SHA256SUMS
+sudo apt install ./nvlabs-ai-island_0.1.1_all.deb
 ```
 
-The launcher sets a quota-only status-line command for that session. It declines to launch if it detects an existing status line in user, project, local or standard managed settings. The bridge produces no terminal text of its own. It passes no prompts and leaves other sessions and settings files alone. Use Claude as usual. The island reads the sample on the next refresh. No sample means N/A. Refresh cannot force Claude to emit a new sample. The observation time is when the status line delivered the values, which can repeat between responses. The island does not query the interactive /usage page.
+**User install from source.** The installer refuses to overwrite existing files.
 
-The bridge stores only numeric percentages, reset epochs and observation time in a mode-0600 file under the XDG cache directory. Samples are local to the desktop user and shared across sessions. Remove claude.json before switching accounts. Cached windows expire at reset or after one hour, whichever comes first. Old samples are ignored, and the next valid sample replaces the file. Full Codex snapshots stay in memory. The alert history stores threshold and reset metadata. See [Phase 2 results and limitations](PHASE2.md).
+```sh
+git clone https://github.com/naviyanka/NVLabs-AI-Island.git
+cd NVLabs-AI-Island
+./install.sh
+```
 
-### Herdr activity
+Start it from the application menu or run `nvlabs-ai-island`. A user install puts the command in `~/.local/bin`. To try it without installing:
 
-The live dashboard shows three agents per page. Scroll the dashboard or click the **Herdr header** to cycle through agent pages and sessions, including stopped sessions. Click an agent row to focus that pane inside Herdr. This explicit action can mark a completion seen. It does not activate a separate desktop window, start a session or send keys. The workspace-qualified pane ID appears next to the agent kind. Hover for focused workspace, counts and last activity availability.
+```sh
+./launch.sh --demo              # Simulated data
+./launch.sh --scenario warning  # normal, warning, exhausted, offline, stale or unknown
+```
 
-Herdr supplies the status. Working and Idle reflect its reports. Input needed means an approval or a question. Completed means Herdr reported done. The right column shows quota availability. Only a fresh provider permission can confirm Available. Claude usage percentages alone cannot establish that permission. Missing information stays Unknown.
+See [DEPLOYMENT.md](DEPLOYMENT.md) for login startup and updates.
 
-Session discovery runs independently from quota refresh. Live activity uses Herdr's local socket events plus periodic metadata reconciliation. No remote machine or terminal output is requested. Demo mode retains the simulated default session and never contacts Herdr. See [Phase 3 verification](PHASE3.md).
+### Uninstall
 
-## Dependencies
+Quit the island first by right-clicking it.
 
-The assessed host already has the required packages. Use the desktop's Python 3.14 with Kali packages python3-pyqt6, python3-pyqt6.qtsvg and python3-xlib. Tested versions are 6.12.0-2, 6.12.0-2 and 1.0-1 respectively. Qt needs the xcb platform plugin and its libraries including libxcb-cursor. Text uses DejaVu Sans and system glyph fallback. Local SVG assets are bundled. Notifications use notify-send from libnotify-bin and the desktop notification service.
+```sh
+sudo apt remove nvlabs-ai-island  # Debian package
+./uninstall.sh                    # User install, from the same source version
+```
 
-For a separate Python environment with Qt-compatible system libraries, use the dependency list in requirements.txt. Only the system packages were tested here. Live checks use codex 0.179.0, claude 2.1.356 and herdr 0.9.5 on PATH. Demo needs none of these CLIs.
+Settings, cache and logs stay in `~/.config`, `~/.cache` and `~/.local/state`, each under `nvlabs-ai-island`. If you enabled login startup, also delete `~/.config/autostart/nvlabs-ai-island.desktop`.
+
+## Use
+
+| Action | Result |
+|---|---|
+| Hover | Expands after a short delay without taking focus. Leaving collapses it |
+| Click | Pins it open and takes focus. Click again to unpin |
+| Escape | Unpins and collapses while the island has focus. Unsaved settings are discarded |
+| Gear | Opens settings, which stay open when the pointer leaves |
+| Right-click | Quits |
+
+With hover turned off, click expands and collapses.
+
+**Automatic refresh** runs every 300 seconds by default. Each provider refreshes independently, with a 30-second minimum. Failed checks back off for up to an hour, or your refresh interval if that is longer. The Refresh button respects the same waits. Countdowns update locally.
+
+## Connect your tools
+
+### Codex
+
+Sign in to the Codex CLI with your ChatGPT account. No other setup is needed. The app starts a short-lived local `codex app-server`, reads the subscription limits and closes it. It sends no prompts.
+
+### Claude Code
+
+Claude Code only reports subscription limits through its status line, after a normal response. Start Claude from your project directory with the included launcher:
+
+```sh
+~/NVLabs-AI-Island/claude-with-island          # Source checkout
+/usr/lib/nvlabs-ai-island/claude-with-island   # Debian package
+```
+
+This sets a quota-only status line for that session. It does not edit your Claude settings, and it stops if you already have a custom status line. The island picks up the sample on its next refresh. Until then, Claude shows N/A.
+
+Samples expire at reset or after one hour. Refresh cannot make Claude produce a new one. Delete `~/.cache/nvlabs-ai-island/claude.json` before switching accounts.
+
+### Herdr
+
+Local [Herdr](https://herdr.dev) sessions appear automatically.
+
+- Scroll, or click the Herdr header, to move through agents and sessions.
+- Click an agent to focus its pane inside Herdr. This can mark a completed agent as seen.
+- Working, Idle, Input needed and Completed come from Herdr. The right column shows quota availability, which stays Unknown unless the provider confirms it.
+
+Hide the section in settings to stop Herdr monitoring.
 
 ## Configuration
 
-The first launch creates `~/.config/nvlabs-ai-island/config.json`. Use the gear for immediate changes or edit JSON while stopped. Absolute XDG_CONFIG_HOME, XDG_CACHE_HOME and XDG_STATE_HOME overrides are honored. The optional Claude bridge writes ~/.cache/nvlabs-ai-island/claude.json. Rotating logs in ~/.local/state/nvlabs-ai-island/island.log record startup, shutdown and configuration errors. Invalid files remain untouched and the app uses all defaults.
+Use the gear, or edit `~/.config/nvlabs-ai-island/config.json` while the app is stopped. An invalid file is left alone and defaults are used.
 
 | Key | Default | Accepted values |
 |---|---|---|
@@ -74,45 +164,52 @@ The first launch creates `~/.config/nvlabs-ai-island/config.json`. Use the gear 
 | herdr_seconds | 60 | Session discovery and fallback reconciliation, integer 5–3600 |
 | refresh_seconds | 300 | Integer 1–86400. Live minimum 30. Existing config values are preserved |
 
-Position follows the primary screen. On this host the default top edge is 38 logical pixels. See [environment assessment](ASSESSMENT.md) and [Phase 1 verification](PHASE1.md).
+`overlay` places the island on top of the panel and can cover panel items. `below` keeps it under the panel. XDG_CONFIG_HOME, XDG_CACHE_HOME and XDG_STATE_HOME are honoured when absolute.
 
-### Alerts and recovery
+## Architecture
 
-Fresh quota samples trigger the highest newly reached level per provider and window. A higher level can alert during cooldown. A previously full window needs a fresh lower reading after its known reset for a restoration alert. No alert is inferred from the clock alone. Agent alerts use Herdr state changes. Notification history in the XDG state directory survives restarts. Delivery is best effort and requires a working notification daemon. Demo mode never sends alerts.
-
-Linux boot time and monotonic time detect sleep on the next local tick. Overdue checks run without cancelling a remaining retry delay. Below-panel positioning remains the default for new configurations. On X11, select **Layout → Position → Overlay** to bypass XFWM placement and anchor both sizes to the screen edge. The deployed overlay fits the measured central separator. If the tasklist grows into this space, choose **Below panel** to return to the managed work area.
-
-## Optional deployment
-
-The repository launcher works directly. For a user install run `./install.sh` from this checkout when desired. It refuses existing targets, places the app in ~/.local/lib/nvlabs-ai-island, creates ~/.local/bin/nvlabs-ai-island and writes a desktop launcher under XDG_DATA_HOME/applications. Keep the same checkout for `./uninstall.sh`, which removes only matching files and preserves configuration, cache, logs and modified files. The optional Claude wrapper remains in the checkout.
-
-The disabled template in packaging/autostart.desktop is never installed. The optional `packaging/build-deb.sh /tmp/island.deb` builds a local Debian archive using dpkg-deb. It performs no installation. Desktop sessions need the provider CLIs on PATH.
-
-## Verification
-
-From the repository root, run the tests and optionally regenerate the app-only screenshots.
-
-```sh
-env -u DISPLAY -u QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM=offscreen python3 -m unittest -v
-env -u DISPLAY -u QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM=offscreen python3 -m tests.capture
+```mermaid
+flowchart LR
+  codex[Codex CLI] -->|local app-server| live[live.py]
+  claude[Claude status line] --> bridge[claude_status.py] -->|cached sample| live
+  live --> monitor[monitor.py]
+  herdr[Herdr sockets] --> activity[herdr.py]
+  monitor --> window[window.py]
+  activity --> window
+  window --> dashboard[dashboard.py]
+  window --> alerts[alerts.py]
 ```
 
-The offscreen plugin may report that it cannot raise windows. Native checks additionally require Xvfb, xvfb-run, xauth, dbus-run-session, xfwm4, xdotool, xprop and xwininfo. Use an isolated display for the scripted mouse and keyboard actions. The following commands create temporary XDG directories and a private D-Bus session.
+| File in `island/` | Role |
+|---|---|
+| `live.py`, `claude_status.py` | Provider adapters and status-line filter |
+| `monitor.py` | Background refresh, backoff and expiry |
+| `herdr.py` | Session discovery, events and agent focus |
+| `window.py`, `dashboard.py`, `motion.py`, `settings.py` | Interaction, painting, animation and settings |
+| `x11.py` | Fullscreen detection and focus restoration, without input grabs |
+| `alerts.py`, `config.py`, `providers.py` | Notifications, validated settings, quota model and demo data |
 
-```sh
-ISOLATED_X11=$(mktemp -d) xvfb-run -a -s '-screen 0 1920x1080x24' dbus-run-session -- sh tests/check_x11.sh
-COMPOSITOR=off ISOLATED_X11=$(mktemp -d) xvfb-run -a -s '-screen 0 1920x1080x24' dbus-run-session -- sh tests/check_x11.sh
-sh tests/stress.sh
-```
+Development records: [preflight](ASSESSMENT.md), phases [1](PHASE1.md), [2](PHASE2.md), [3](PHASE3.md) and [4](PHASE4.md).
 
-The stress run measures process CPU and Linux resident memory during idle and 150 expand/collapse cycles. Screenshots come from QWidget.grab on the offscreen backend. No desktop pixels are captured.
+## Privacy and security
 
-## Code map
+- The app has no telemetry and opens no network connections itself. The provider CLIs do their own networking and authentication.
+- It does not read credential files, prompts, conversations or terminal output.
+- The Claude cache holds only percentages, reset times and observation time. It is readable only by you.
+- Alert history holds threshold, reset and agent state metadata, with hashed agent identifiers. Logs record startup, shutdown and configuration or notification problems.
+- Desktop notifications can be visible to people near your screen. You can turn off each type.
 
-- `island/__main__.py` wires together the application, settings and mock providers.
-- `providers.py` defines the provider protocol, immutable quota snapshots and reset arithmetic.
-- `live.py` handles CLI adapters and safe parsing. `claude_status.py` filters status-line input. `monitor.py` schedules independent workers and expiry.
-- `herdr.py` handles local session discovery, metadata subscriptions and user-requested focus.
-- `config.py` manages XDG locations, validation and local logs.
-- `window.py`, `dashboard.py` and `motion.py` handle geometry, custom painting, interactions and animation.
-- `x11.py` listens for window manager property and lifecycle events through a Qt socket notifier. It uses no input grabs, global input listeners, polling subprocesses or screen reservations.
+Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+
+## Known limitations
+
+- Overlay placement is fixed. A long window list can run underneath the island.
+- Escape needs focus, so it does nothing while the dashboard is open from hover alone.
+- Fullscreen on any monitor hides the island. Position follows the primary monitor.
+- Restart the app after turning the compositor on or off.
+- Claude figures are only as recent as the last response in a session started with the launcher.
+- Provider CLI updates can change the data the app relies on.
+
+## Contributing
+
+Bug reports, fixes and results from other desktops are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).

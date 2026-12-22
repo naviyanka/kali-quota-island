@@ -1,0 +1,30 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Remove account details, project names and conversation text before posting. Report vulnerabilities privately as described in SECURITY.md.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: {required: true}
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Say whether it also happens with `./launch.sh --demo`.
+    validations: {required: true}
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Version or commit, distribution, desktop and version, X11 or Wayland, Python and PyQt6 versions, monitors and scaling. Add codex, claude or herdr versions if relevant.
+    validations: {required: true}
+  - type: textarea
+    id: log
+    attributes:
+      label: Log excerpt
+      description: From ~/.local/state/nvlabs-ai-island/island.log
+      render: text
