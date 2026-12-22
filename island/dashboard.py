@@ -29,24 +29,28 @@ def box(p, x, y, w, h, r, color):
 
 
 def status(q, accent):
+    if q.source == "Live" and q.error:
+        return ("Stale · " if q.stale and q.available else "") + q.error, "#F6C16F" if q.available else MUTED
     if not q.available:
         return "Offline", "#FF8985"
     if q.stale:
         return "Stale", "#F6C16F"
-    if q.session is None or q.weekly is None:
+    if q.source == "Demo" and (q.session is None or q.weekly is None):
         return "Unknown", MUTED
-    used = max(q.session, q.weekly)
+    used = max(q.session or 0, q.weekly or 0)
     if used == 100:
         return "Exhausted", "#FF8985"
+    if q.allowed is False:
+        return "Restricted", "#FF8985"
     if used >= 90:
-        return "Critical", "#FF9557"
+        return ("Warning" if q.source == "Demo" else "Critical"), "#FF9557"
     if used >= 80:
         return "Warning", "#F6C16F"
-    return "Available", accent
+    return "Live" if q.source == "Live" else "Available", accent
 
 
 def percent(n):
-    return "—" if n is None else f"{n}%"
+    return "N/A" if n is None else f"{n:g}%"
 
 
 class Dashboard(QWidget):
@@ -58,6 +62,7 @@ class Dashboard(QWidget):
         self.motion = Motion(self, self.set_progress)
         self.progress = 0.
         self.settings = False
+        self.mode = parent.mode
 
     def set_progress(self, value):
         self.progress = value
@@ -66,16 +71,28 @@ class Dashboard(QWidget):
     def animate(self):
         self.motion.move(0., 1., self.parent().cfg.animation_ms * 2)
 
+    def details(self):
+        lines = ["Live · subscription usage"]
+        for q in self.quotas:
+            auth = {True: "signed in", False: "signed out", None: "auth unknown"}[q.authenticated]
+            when = q.last_success.astimezone().strftime("%H:%M:%S") if q.last_success else "N/A"
+            lines.append(f"{q.name} · {status(q, WHITE)[0]} · {auth} · {when}")
+            for i, (mins, value, end) in enumerate(q.extra, 1):
+                duration = f"{mins} min" if mins else "N/A"
+                reset = countdown(end, self.now) if end else "N/A"
+                lines.append(f"  Extra {i} ({duration}) · {percent(value)} · reset {reset}")
+        return "\n".join(lines)
+
     def pill(self, p, width, height):
         mid = width / 2
         y = height / 2
         for edge in (-21, 21):
             box(p, mid + edge - .5, y - 6, 1, 12, .5, "#383940")
-        label(p, mid-20, y, 40, "Demo", 9, MUTED, True, Qt.AlignmentFlag.AlignCenter)
+        label(p, mid-20, y, 40, self.mode, 9, MUTED, True, Qt.AlignmentFlag.AlignCenter)
         for i, q in enumerate(self.quotas):
             x = mid + (-88 if not i else 26)
             self.icons[i].render(p, QRectF(x, y-9, 18, 18))
-            label(p, x+21, y, 43, percent(q.session), 12, status(q, ACCENTS[i])[1], True)
+            label(p, x+21, y, 43, percent(q.session), 10 if len(percent(q.session)) > 4 else 12, status(q, ACCENTS[i])[1], True)
 
     def card(self, p, i):
         q = self.quotas[i]
@@ -83,14 +100,18 @@ class Dashboard(QWidget):
         box(p, 14, 0, 332, 128, 16, "#16181E")
         self.icons[i].render(p, QRectF(28, 11, 21, 21))
         label(p, 56, 21, 154, q.name, 14, WHITE, True)
-        label(p, 210, 21, 120, state, 11, color, True, RIGHT)
+        label(p, 168, 21, 162, state, 11, color, True, RIGHT)
         for y, name, value in ((48, "5-hour usage", q.session), (82, "Weekly", q.weekly)):
             label(p, 30, y, 180, name, 12, "#CCD0DB")
             label(p, 245, y, 85, percent(value), 12, WHITE, True, RIGHT)
             box(p, 30, y+12, 300, 5, 2.5, "#30333C")
             if value:
                 box(p, 30, y+12, 3*value*self.progress, 5, 2.5, color)
-        label(p, 30, 113, 300, "Session reset   " + countdown(q.session_reset, self.now), 11, MUTED)
+        reset = countdown(q.session_reset, self.now) if q.session_reset else "N/A"
+        label(p, 30, 113, 158, "Session reset  " + reset, 10, MUTED)
+        if self.mode == "Live":
+            weekly = countdown(q.weekly_reset, self.now) if q.weekly_reset else "N/A"
+            label(p, 184, 113, 146, "Weekly reset  " + weekly, 10, MUTED, align=RIGHT)
 
     def paintEvent(self, event):
         p = QPainter(self)
@@ -100,9 +121,11 @@ class Dashboard(QWidget):
     def draw(self, p, width, height):
         p.scale(width/360, height/420)
         label(p, 20, 26, 190, "NVLabs AI Island", 17, WHITE, True)
-        box(p, 207, 15, 63, 22, 11, "#31291D")
-        box(p, 216, 23, 6, 6, 3, "#F6C16F")
-        label(p, 227, 26, 42, "Demo", 11, "#F6C16F", True)
+        demo = self.mode == "Demo"
+        badge = "#F6C16F" if demo else GREEN
+        box(p, 207, 15, 63, 22, 11, "#31291D" if demo else "#17362C")
+        box(p, 216, 23, 6, 6, 3, badge)
+        label(p, 227, 26, 42, self.mode, 11, badge, True)
         label(p, 306, 26, 32, "⚙", 21, MUTED, align=Qt.AlignmentFlag.AlignCenter)
         if self.settings:
             label(p, 22, 80, 300, "Settings", 16, WHITE, True)
@@ -123,9 +146,10 @@ class Dashboard(QWidget):
             p.restore()
         box(p, 14, 328, 332, 44, 14, "#16181E")
         label(p, 30, 350, 68, "Herdr", 14, WHITE, True)
-        label(p, 94, 350, 114, "default", 12, MUTED)
+        label(p, 94, 350, 114, "default" if demo else "Demo · default", 12, MUTED)
         box(p, 268, 347, 6, 6, 3, GREEN)
         label(p, 280, 350, 55, "Running", 11, GREEN)
-        label(p, 21, 395, 200, "Updated  " + self.updated.strftime("%H:%M:%S"), 11, MUTED)
+        label(p, 21, 395, 200, "Updated  " + (self.updated.strftime("%H:%M:%S") if self.updated else "N/A"), 11, MUTED)
         box(p, 244, 381, 102, 28, 14, "#242730")
-        label(p, 244, 395, 102, "↻  Refresh", 12, WHITE, True, Qt.AlignmentFlag.AlignCenter)
+        action = "↻  Refresh" if demo else self.parent().reader.button()
+        label(p, 244, 395, 102, action, 12, WHITE, True, Qt.AlignmentFlag.AlignCenter)

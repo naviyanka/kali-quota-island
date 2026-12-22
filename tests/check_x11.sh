@@ -9,7 +9,7 @@ xfwm4 --compositor="${COMPOSITOR:-on}" &
 wm=$!
 trap 'kill "$wm" 2>/dev/null || true' EXIT
 sleep 1
-./launch.sh &
+./launch.sh --demo &
 pid=$!
 sleep 1
 wid=$(xdotool search --onlyvisible --pid "$pid" --name 'NVLabs AI Island' | head -1)

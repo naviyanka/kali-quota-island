@@ -1,4 +1,6 @@
-import io
+import os
+import subprocess
+import sys
 import json
 import tempfile
 import unittest
@@ -78,3 +80,32 @@ class LiveTests(unittest.TestCase):
     def test_colors(self):
         values = [providers.Quota("Test", True, n, 0, None, None, NOW, "Live") for n in (79,80,90,100)]
         self.assertEqual(len({status(q,"green")[1] for q in values}), 4)
+
+    def test_cli_bridge(self):
+        with tempfile.TemporaryDirectory() as folder:
+            env = dict(os.environ, XDG_CACHE_HOME=folder)
+            data = {"rate_limits":{"five_hour":{"used_percentage":0,"resets_at":4102444800}},
+                    "transcript_path":"SECRET"}
+            proc = subprocess.run([sys.executable, "-I", "island/claude_status.py"],
+                                  env=env, input=json.dumps(data), text=True, capture_output=True)
+            self.assertEqual((proc.returncode, proc.stdout, proc.stderr), (0, "", ""))
+            body = (Path(folder)/"nvlabs-ai-island"/"claude.json").read_text()
+            self.assertNotIn("SECRET", body)
+            self.assertEqual(json.loads(body)["rate_limits"], data["rate_limits"])
+
+    def test_auth_failure_and_env(self):
+        from island.live import Claude
+        with patch.dict(os.environ, {"OPENAI_API_KEY":"SECRET"}), patch("island.live.subprocess.run") as run:
+            run.return_value.stdout = b'{"loggedIn":false,"email":"SECRET"}'
+            q = Claude(300).refresh(NOW)
+            self.assertFalse(q.authenticated)
+            self.assertNotIn("SECRET", repr(q))
+            self.assertNotIn("OPENAI_API_KEY", run.call_args.kwargs["env"])
+
+    def test_retry_headers(self):
+        from island.live import failure
+        q = failure("Codex", {"message":"HTTP 429", "data":{
+            "headers":{"Retry-After":"Wed, 23 Dec 2026 01:00:00 GMT"}}}, NOW)
+        self.assertEqual(q.retry_after, 3600)
+        q = failure("Codex", {"code":-32000, "data":{"statusCode":429, "retryAfterSeconds":800}}, NOW)
+        self.assertEqual((q.error, q.retry_after), ("Rate limited", 800))

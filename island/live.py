@@ -131,11 +131,13 @@ def retry_delay(value, at):
 
 def failure(name, error, at):
     data = obj(error.get("data"))
-    headers = obj(data.get("headers"))
-    message = f'{error.get("code")} {data.get("status")} {error.get("message")}'.lower()
-    delay = data.get("retryAfter", headers.get("retry-after", headers.get("Retry-After")))
+    headers = obj(data.get("headers", error.get("headers")))
+    message = " ".join(str(v) for v in (error.get("code"), data.get("status"),
+                       data.get("statusCode"), error.get("message"))).lower()
     match = re.search(r"retry-after[:= ]+([0-9]+)", message)
-    retry = retry_delay(delay or (match and match[1]), at)
+    retry = max(retry_delay(value, at) for value in (
+        data.get("retryAfter"), data.get("retryAfterSeconds"), error.get("retryAfter"),
+        headers.get("retry-after"), headers.get("Retry-After"), match and match[1]))
     if re.search(r"\b429\b|too many requests|rate.limit", message):
         return missing(name, "Rate limited", retry=retry)
     if re.search(r"\b401\b|unauthorized|not logged in|login required|authentication required|not authenticated", message):

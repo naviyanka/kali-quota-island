@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import QApplication, QWidget
 
 from .dashboard import Dashboard, box
 from .motion import Motion
+from .monitor import Monitor, current
 from .x11 import Desktop
 
 
@@ -19,12 +20,13 @@ def geometry(cfg, screen, available, fraction):
 
 
 class Island(QWidget):
-    def __init__(self, cfg, providers):
+    def __init__(self, cfg, providers, live=False):
         flags = Qt.WindowType
         super().__init__(None, flags.Tool | flags.FramelessWindowHint | flags.WindowStaysOnTopHint |
                          flags.NoDropShadowWindowHint)
         self.cfg, self.providers = cfg, providers
-        self.setWindowTitle("NVLabs AI Island · Demo")
+        self.mode = "Live" if live else "Demo"
+        self.setWindowTitle("NVLabs AI Island · " + self.mode)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setToolTip("Demo · Simulated usage")
@@ -36,10 +38,16 @@ class Island(QWidget):
         self.expanded = False
         self.fraction = 0.
         self.motion = Motion(self, self.layout_frame)
-        self.refresh()
+        self.reader = Monitor(self, providers, cfg.refresh_seconds) if live else None
         self.timer = QTimer(self)
-        self.timer.timeout.connect(self.refresh)
-        self.timer.start(cfg.refresh_seconds * 1000)
+        if live:
+            self.tick()
+            self.timer.timeout.connect(self.tick)
+            self.timer.start(15000)
+        else:
+            self.refresh()
+            self.timer.timeout.connect(self.refresh)
+            self.timer.start(cfg.refresh_seconds * 1000)
         self.clock = QTimer(self)
         self.clock.timeout.connect(self.tick)
         self.hovered = False
@@ -102,9 +110,20 @@ class Island(QWidget):
 
     def tick(self):
         self.panel.now = datetime.now(timezone.utc)
+        if self.reader:
+            self.panel.quotas = [current(q, self.panel.now, self.reader.interval)
+                                 for q in self.reader.results]
+            self.panel.updated = max((q.last_success.astimezone() for q in self.panel.quotas
+                                      if q.last_success), default=None)
+            self.setToolTip(self.panel.details())
+            self.update()
         self.panel.update()
 
     def refresh(self):
+        if self.reader:
+            self.reader.poll(manual=True)
+            self.panel.update()
+            return
         self.tick()
         self.panel.updated = self.panel.now.astimezone()
         self.panel.quotas = [provider.refresh(self.panel.now) for provider in self.providers]
@@ -118,7 +137,8 @@ class Island(QWidget):
         self.panel.settings = False
         if value:
             self.tick()
-            self.clock.start(15000)
+            if not self.reader:
+                self.clock.start(15000)
             self.panel.animate()
             if not hover:
                 self.activateWindow()
