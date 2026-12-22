@@ -19,4 +19,8 @@ for mode in SCENARIOS:
         assert window.grab().save(str(out / "collapsed.png"))
     window.expand(True)
     assert window.grab().save(str(out / ("expanded.png" if mode == "normal" else mode + ".png")))
+    if mode == "normal":
+        window.cfg = Config()
+        window.settings_open(True)
+        assert window.grab().save(str(out / "settings.png"))
     window.close()

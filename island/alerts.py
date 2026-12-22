@@ -20,7 +20,8 @@ class Alerts:
         try:
             data = json.loads(path.read_text())
             self.state = {k:v for k,v in data.items() if isinstance(v, dict) and all(
-                type(x) in (int,float,str) for x in v.values())}
+                isinstance(x,str) if field == "state" else type(x) in (int,float)
+                for field,x in v.items())}
         except (OSError, ValueError, AttributeError):
             self.state = {}
         self.saved = self.state.copy()

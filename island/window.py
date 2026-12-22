@@ -1,3 +1,4 @@
+import time
 from datetime import datetime, timezone
 
 from PyQt6.QtCore import QEvent, QRect, QRectF, Qt, QTimer
@@ -7,14 +8,15 @@ from PyQt6.QtWidgets import QApplication, QWidget
 from .dashboard import Dashboard, box
 from .motion import Motion
 from .monitor import Monitor, current
-from .herdr import Herdr
+from .herdr import Herdr, Session, Agent
+from .settings import Settings
 from .x11 import Desktop
 
 
-def geometry(cfg, screen, available, fraction):
+def geometry(cfg, screen, available, fraction, expanded_height=None):
     area = available if cfg.position == "below" else screen
     w = min(area.width(), round(cfg.width + fraction*(cfg.expanded_width-cfg.width)))
-    h = min(area.height(), round(cfg.height + fraction*(cfg.expanded_height-cfg.height)))
+    h = min(area.height(), round(cfg.height + fraction*((expanded_height or cfg.expanded_height)-cfg.height)))
     x = screen.x() + (screen.width()-w)//2 + cfg.x_offset
     return QRect(max(area.x(), min(x, area.right()+1-w)),
                  area.y()+max(0, min(cfg.y_offset, area.height()-h)), w, h)
@@ -36,6 +38,9 @@ class Island(QWidget):
         self.alpha = not self.desktop or self.desktop.composite
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, self.alpha)
         self.panel = Dashboard(self)
+        self.editor = None
+        self.alerts = None
+        self.sleep_offset = time.clock_gettime(time.CLOCK_BOOTTIME) - time.monotonic()
         self.expanded = False
         self.fraction = 0.
         self.motion = Motion(self, self.layout_frame)
@@ -45,11 +50,16 @@ class Island(QWidget):
         if live:
             self.tick()
             self.herdr.changed.connect(self.activity_changed)
-            app.aboutToQuit.connect(self.herdr.stop)
-            self.herdr.scan()
+            app.aboutToQuit.connect(self.shutdown)
+            if cfg.show_herdr:
+                self.herdr.scan()
+            else:
+                self.herdr.stop()
             self.timer.timeout.connect(self.tick)
             self.timer.start(15000)
         else:
+            self.panel.sessions = [Session("default","Running",active="w1",workspaces=1,agents=(
+                Agent("Claude","w1:p1","w1","Working"), Agent("Codex","w1:p2","w1","Idle")))]
             self.refresh()
             self.timer.timeout.connect(self.refresh)
             self.timer.start(cfg.refresh_seconds * 1000)
@@ -61,6 +71,45 @@ class Island(QWidget):
         self.bind_screen(app.primaryScreen())
         if self.desktop:
             app.aboutToQuit.connect(self.desktop.close)
+
+    def shutdown(self):
+        self.timer.stop()
+        self.clock.stop()
+        self.alerts = None
+        if self.herdr:
+            self.herdr.stop()
+        if self.reader:
+            self.reader.stop()
+
+    def settings_open(self, show):
+        self.panel.settings = show
+        if show:
+            self.hovered = False
+            if self.editor is None:
+                self.editor = Settings(self)
+            self.editor.populate(self.cfg)
+        self.reposition()
+        if self.editor:
+            self.editor.setVisible(show)
+        self.panel.update()
+
+    def apply_config(self, cfg):
+        previous = self.cfg
+        self.cfg = cfg
+        self.panel.recolor()
+        self.settings_open(False)
+        if self.reader:
+            self.reader.configure(cfg.refresh_seconds)
+            if cfg.show_herdr:
+                self.herdr.timer.start(cfg.herdr_seconds*1000)
+                if not previous.show_herdr:
+                    self.herdr.scan()
+            else:
+                self.herdr.stop()
+            self.tick()
+        else:
+            self.timer.start(cfg.refresh_seconds*1000)
+        self.update()
 
     def start(self):
         if self.desktop:
@@ -85,7 +134,9 @@ class Island(QWidget):
     def layout_frame(self, fraction):
         self.fraction = fraction
         screen = self.monitor
-        self.setGeometry(geometry(self.cfg, screen.geometry(), screen.availableGeometry(), fraction))
+        self.target_height = round(self.cfg.expanded_height*self.panel.logical_height()/420)
+        self.setGeometry(geometry(self.cfg, screen.geometry(), screen.availableGeometry(),
+                                  fraction, self.target_height))
         self.radius = self.cfg.height/2*(1-fraction) + 24*fraction
         if not self.alpha:
             path = QPainterPath()
@@ -93,6 +144,9 @@ class Island(QWidget):
             self.setMask(QRegion(path.toFillPolygon().toPolygon()))
         if fraction == 1:
             self.panel.setGeometry(self.rect())
+            if self.editor:
+                top = round(49*self.height()/420)
+                self.editor.setGeometry(0,top,self.width(),self.height()-top)
         self.panel.setVisible(fraction == 1)
         self.update()
 
@@ -110,21 +164,34 @@ class Island(QWidget):
                 clip.addRoundedRect(QRectF(self.rect()), self.radius, self.radius)
                 p.setClipPath(clip)
                 p.translate((self.width()-self.cfg.expanded_width)/2,
-                            (self.height()-self.cfg.expanded_height)/2)
-                self.panel.draw(p, self.cfg.expanded_width, self.cfg.expanded_height)
+                            (self.height()-self.target_height)/2)
+                self.panel.draw(p, self.cfg.expanded_width, self.target_height)
 
     def tick(self):
         self.panel.now = datetime.now(timezone.utc)
         if self.reader:
+            offset = time.clock_gettime(time.CLOCK_BOOTTIME) - time.monotonic()
+            slept = offset - self.sleep_offset
+            self.sleep_offset = offset
+            if slept > 1:
+                self.reader.resume(slept)
+                if self.cfg.show_herdr:
+                    self.herdr.scan()
+                self.reposition()
             self.panel.quotas = [current(q, self.panel.now, self.reader.interval)
                                  for q in self.reader.results]
-            self.panel.updated = max((q.last_success.astimezone() for q in self.panel.quotas
+            shown = [self.panel.quotas[i] for i in self.panel.visible_indices()]
+            self.panel.updated = max((q.last_success.astimezone() for q in shown
                                       if q.last_success), default=None)
+            if self.alerts:
+                self.alerts.quotas(self.cfg, self.panel.quotas, self.panel.now)
             self.setToolTip(self.panel.details())
             self.update()
         self.panel.update()
 
     def activity_changed(self, sessions):
+        if self.alerts and self.cfg.show_herdr:
+            self.alerts.activity(self.cfg, sessions, datetime.now(timezone.utc))
         self.panel.sessions = sessions
         self.panel.page %= max(1, len(self.panel.pages()))
         self.setToolTip(self.panel.details())
@@ -145,7 +212,8 @@ class Island(QWidget):
             return
         self.expanded = value
         self.hovered = hover
-        self.panel.settings = False
+        if self.panel.settings:
+            self.settings_open(False)
         if value:
             self.tick()
             if not self.reader:
@@ -179,9 +247,18 @@ class Island(QWidget):
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key.Key_Escape:
-            self.expand(False)
+            if self.panel.settings:
+                self.settings_open(False)
+            else:
+                self.expand(False)
         else:
             super().keyPressEvent(event)
+
+    def wheelEvent(self, event):
+        pages = self.panel.pages()
+        if self.expanded and not self.panel.settings and self.cfg.show_herdr and len(pages)>1:
+            self.panel.page = (self.panel.page + (-1 if event.angleDelta().y()>0 else 1)) % len(pages)
+            self.panel.update()
 
     def mouseReleaseEvent(self, event):
         if event.button() == Qt.MouseButton.RightButton:
@@ -190,23 +267,26 @@ class Island(QWidget):
         if event.button() != Qt.MouseButton.LeftButton:
             return
         x = event.position().x()*360/self.width()
-        y = event.position().y()*420/self.height()
+        height = self.panel.logical_height()
+        y = event.position().y()*height/self.height()
+        row_y = y - self.panel.activity_top()
         if self.expanded and x >= 300 and y <= 50:
-            self.panel.settings = not self.panel.settings
-            self.panel.update()
-        elif (self.herdr and self.fraction == 1 and not self.panel.settings
-              and 14 <= x <= 346 and 278 <= y < 372):
+            self.settings_open(not self.panel.settings)
+        elif self.panel.settings:
+            return
+        elif (self.cfg.show_herdr and self.fraction == 1 and self.expanded
+              and 14 <= x <= 346 and 0 <= row_y < 94):
             pages = self.panel.pages()
             if pages:
                 session, agents = pages[self.panel.page]
-                if y < 306:
+                if row_y < 28:
                     self.panel.page = (self.panel.page+1) % len(pages)
                     self.panel.update()
                 else:
-                    index = int((y-306)//21)
-                    if index < len(agents):
+                    index = int((row_y-28)//21)
+                    if self.herdr and index < len(agents):
                         self.herdr.focus(session, agents[index])
-        elif self.expanded and not self.panel.settings and x >= 240 and y >= 375:
+        elif self.expanded and not self.panel.settings and x >= 240 and y >= height-45:
             self.refresh()
             self.panel.animate()
         else:

@@ -1,4 +1,4 @@
-from PyQt6.QtCore import QVariantAnimation, QEasingCurve
+from PyQt6.QtCore import QVariantAnimation, QEasingCurve, QSignalBlocker
 
 
 class Motion(QVariantAnimation):
@@ -13,7 +13,8 @@ class Motion(QVariantAnimation):
         if not duration or start == end:
             self.apply(end)
             return
-        self.setStartValue(float(start))
-        self.setEndValue(float(end))
-        self.setDuration(duration)
+        with QSignalBlocker(self):
+            self.setStartValue(float(start))
+            self.setEndValue(float(end))
+            self.setDuration(duration)
         self.start()
