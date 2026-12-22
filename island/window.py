@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import QApplication, QWidget
 from .dashboard import Dashboard, box
 from .motion import Motion
 from .monitor import Monitor, current
+from .herdr import Herdr
 from .x11 import Desktop
 
 
@@ -39,9 +40,13 @@ class Island(QWidget):
         self.fraction = 0.
         self.motion = Motion(self, self.layout_frame)
         self.reader = Monitor(self, providers, cfg.refresh_seconds) if live else None
+        self.herdr = Herdr(self, cfg.herdr_seconds) if live else None
         self.timer = QTimer(self)
         if live:
             self.tick()
+            self.herdr.changed.connect(self.activity_changed)
+            app.aboutToQuit.connect(self.herdr.stop)
+            self.herdr.scan()
             self.timer.timeout.connect(self.tick)
             self.timer.start(15000)
         else:
@@ -119,6 +124,12 @@ class Island(QWidget):
             self.update()
         self.panel.update()
 
+    def activity_changed(self, sessions):
+        self.panel.sessions = sessions
+        self.panel.page %= max(1, len(self.panel.pages()))
+        self.setToolTip(self.panel.details())
+        self.panel.update()
+
     def refresh(self):
         if self.reader:
             self.reader.poll(manual=True)
@@ -183,6 +194,18 @@ class Island(QWidget):
         if self.expanded and x >= 300 and y <= 50:
             self.panel.settings = not self.panel.settings
             self.panel.update()
+        elif (self.herdr and self.fraction == 1 and not self.panel.settings
+              and 14 <= x <= 346 and 278 <= y < 372):
+            pages = self.panel.pages()
+            if pages:
+                session, agents = pages[self.panel.page]
+                if y < 306:
+                    self.panel.page = (self.panel.page+1) % len(pages)
+                    self.panel.update()
+                else:
+                    index = int((y-306)//21)
+                    if index < len(agents):
+                        self.herdr.focus(session, agents[index])
         elif self.expanded and not self.panel.settings and x >= 240 and y >= 375:
             self.refresh()
             self.panel.animate()

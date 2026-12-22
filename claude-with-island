@@ -8,6 +8,20 @@ import sys
 
 if len(sys.argv) != 1:
     sys.exit("Run claude-with-island from your project directory without arguments.")
+# Preserve custom commands without executing or passing them through the bridge.
+user = Path(os.getenv("CLAUDE_CONFIG_DIR") or Path.home()/".claude")
+paths = [user/"settings.json", user/"settings.local.json", Path("/etc/claude-code/managed-settings.json")]
+for root in (Path.cwd(), *Path.cwd().parents):
+    paths.extend(root/".claude"/name for name in ("settings.json", "settings.local.json"))
+    if root == Path.home() or (root/".git").exists():
+        break
+for path in set(paths):
+    try:
+        if path.is_file() and "statusLine" in json.loads(path.read_text()):
+            sys.exit("Keeping existing status line. Launch Claude normally.")
+    except (OSError, ValueError, TypeError):
+        sys.exit("Cannot verify Claude settings. Launch Claude normally.")
+
 script = Path(__file__).resolve().parent / "island" / "claude_status.py"
 command = shlex.join([sys.executable, "-I", str(script)])
 settings = {"statusLine": {"type": "command", "command": command}}

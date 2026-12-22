@@ -117,6 +117,9 @@ class Channel(QObject):
             if slot == "action":
                 return
             self.panes = None
+            if slot == "watch" and sock.error() != QLocalSocket.LocalSocketError.PeerClosedError:
+                # A server may reject subscriptions but still support snapshots.
+                return
             self.session = Session(self.session.name, "Unknown", self.session.path)
             self.parent().publish()
 

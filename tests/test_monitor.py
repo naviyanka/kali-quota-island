@@ -2,6 +2,7 @@ import os
 import threading
 import time
 import unittest
+from unittest.mock import patch
 from datetime import timedelta
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
@@ -58,7 +59,8 @@ class MonitorTests(unittest.TestCase):
                 return codex({"rateLimits":{"primary":{"windowDurationMins":300,"usedPercent":23}}}, now())
         fast = Fast()
         start = time.monotonic()
-        w = Island(Config(animation_ms=0), [Slow(), fast], live=True)
+        with patch("island.herdr.Herdr.scan"):
+            w = Island(Config(animation_ms=0), [Slow(), fast], live=True)
         self.addCleanup(w.close)
         w.start()
         w.expand(True)

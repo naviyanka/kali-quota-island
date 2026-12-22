@@ -49,6 +49,16 @@ def status(q, accent):
     return "Live" if q.source == "Live" else "Available", accent
 
 
+def availability(q):
+    if not q or not q.available or q.stale or q.error or q.source != "Live":
+        return "Unknown"
+    if q.allowed is False:
+        return "Restricted"
+    if q.session == 100 or q.weekly == 100:
+        return "Exhausted"
+    return "Available" if q.allowed is True else "Unknown"
+
+
 def percent(n):
     return "N/A" if n is None else f"{n:g}%"
 
@@ -63,6 +73,8 @@ class Dashboard(QWidget):
         self.progress = 0.
         self.settings = False
         self.mode = parent.mode
+        self.sessions = []
+        self.page = 0
 
     def set_progress(self, value):
         self.progress = value
@@ -81,6 +93,11 @@ class Dashboard(QWidget):
                 duration = f"{mins} min" if mins else "N/A"
                 reset = countdown(end, self.now) if end else "N/A"
                 lines.append(f"  Extra {i} ({duration}) · {percent(value)} · reset {reset}")
+        for session in self.sessions:
+            count = len(session.agents) if session.workspaces is not None else "Unknown"
+            spaces = session.workspaces if session.workspaces is not None else "Unknown"
+            lines.append(f"{session.name} · {session.state} · {count} agents · {spaces} workspaces")
+            lines.append(f"Active workspace {session.active} · Last activity Unknown")
         return "\n".join(lines)
 
     def pill(self, p, width, height):
@@ -97,21 +114,56 @@ class Dashboard(QWidget):
     def card(self, p, i):
         q = self.quotas[i]
         state, color = status(q, ACCENTS[i])
-        box(p, 14, 0, 332, 128, 16, "#16181E")
+        compact = self.mode == "Live"
+        box(p, 14, 0, 332, 110 if compact else 128, 16, "#16181E")
         self.icons[i].render(p, QRectF(28, 11, 21, 21))
         label(p, 56, 21, 154, q.name, 14, WHITE, True)
         label(p, 168, 21, 162, state, 11, color, True, RIGHT)
         for y, name, value in ((48, "5-hour usage", q.session), (82, "Weekly", q.weekly)):
+            if compact:
+                y = 42 if y == 48 else 70
             label(p, 30, y, 180, name, 12, "#CCD0DB")
             label(p, 245, y, 85, percent(value), 12, WHITE, True, RIGHT)
             box(p, 30, y+12, 300, 5, 2.5, "#30333C")
             if value:
                 box(p, 30, y+12, 3*value*self.progress, 5, 2.5, color)
         reset = countdown(q.session_reset, self.now) if q.session_reset else "N/A"
-        label(p, 30, 113, 158, "Session reset  " + reset, 10, MUTED)
+        label(p, 30, 98 if compact else 113, 158, "Session reset  " + reset, 10, MUTED)
         if self.mode == "Live":
             weekly = countdown(q.weekly_reset, self.now) if q.weekly_reset else "N/A"
-            label(p, 184, 113, 146, "Weekly reset  " + weekly, 10, MUTED, align=RIGHT)
+            label(p, 184, 98, 146, "Weekly reset  " + weekly, 10, MUTED, align=RIGHT)
+
+    def pages(self):
+        return [(s, s.agents[start:start+3]) for s in self.sessions
+                for start in range(0, max(1, len(s.agents)), 3)]
+
+    def activity(self, p):
+        pages = self.pages()
+        box(p, 14, 278, 332, 94, 14, "#16181E")
+        label(p, 27, 293, 49, "Herdr", 12, WHITE, True)
+        if not pages:
+            label(p, 86, 293, 220, "Unavailable", 11, MUTED)
+            label(p, 27, 332, 290, "Agent activity unknown", 11, MUTED)
+            return
+        session, agents = pages[self.page % len(pages)]
+        count = len(session.agents) if session.workspaces is not None else "?"
+        label(p, 78, 293, 96, session.name, 11, MUTED)
+        label(p, 176, 293, 102, f"{session.state} · {count}", 11,
+              GREEN if session.state == "Running" else MUTED)
+        if len(pages) > 1:
+            label(p, 264, 293, 68, f"{self.page%len(pages)+1}/{len(pages)}  ›", 11, WHITE, True, RIGHT)
+        if not agents:
+            summary = "No active agents" if session.state == "Stopped" or session.workspaces is not None else "Agent activity unknown"
+            label(p, 27, 332, 290, summary, 11, MUTED)
+        for i, agent in enumerate(agents):
+            y = 316 + i*21
+            index = {"Claude":0, "Codex":1}.get(agent.name)
+            quota = availability(self.quotas[index] if index is not None else None)
+            label(p, 27, y, 56, agent.name, 11, WHITE, True)
+            label(p, 84, y, 62, agent.pane, 10, MUTED)
+            color = {"Working":GREEN, "Input needed":"#F6C16F"}.get(agent.state, MUTED)
+            label(p, 149, y, 100, agent.state, 11, color)
+            label(p, 246, y, 86, quota, 10, GREEN if quota == "Available" else MUTED, align=RIGHT)
 
     def paintEvent(self, event):
         p = QPainter(self)
@@ -141,14 +193,17 @@ class Dashboard(QWidget):
             return
         for i in range(2):
             p.save()
-            p.translate(0, 52 + 138*i)
+            p.translate(0, 52 + 138*i if demo else 46 + 115*i)
             self.card(p, i)
             p.restore()
-        box(p, 14, 328, 332, 44, 14, "#16181E")
-        label(p, 30, 350, 68, "Herdr", 14, WHITE, True)
-        label(p, 94, 350, 114, "default" if demo else "Demo · default", 12, MUTED)
-        box(p, 268, 347, 6, 6, 3, GREEN)
-        label(p, 280, 350, 55, "Running", 11, GREEN)
+        if demo:
+            box(p, 14, 328, 332, 44, 14, "#16181E")
+            label(p, 30, 350, 68, "Herdr", 14, WHITE, True)
+            label(p, 94, 350, 114, "default", 12, MUTED)
+            box(p, 268, 347, 6, 6, 3, GREEN)
+            label(p, 280, 350, 55, "Running", 11, GREEN)
+        else:
+            self.activity(p)
         label(p, 21, 395, 200, "Updated  " + (self.updated.strftime("%H:%M:%S") if self.updated else "N/A"), 11, MUTED)
         box(p, 244, 381, 102, 28, 14, "#242730")
         action = "↻  Refresh" if demo else self.parent().reader.button()
