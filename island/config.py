@@ -22,7 +22,7 @@ class Config:
 
     def __post_init__(self):
         limits = dict(x_offset=(-10000, 10000), y_offset=(-10000, 10000),
-                      width=(180, 320), height=(26, 48), expanded_width=(330, 720),
+                      width=(196, 320), height=(26, 48), expanded_width=(330, 720),
                       expanded_height=(390, 840), animation_ms=(0, 2000),
                       refresh_seconds=(1, 86400))
         for key, (low, high) in limits.items():

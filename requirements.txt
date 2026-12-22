@@ -1,0 +1,3 @@
+PyQt6>=6.6,<7
+# Kali provides this module in python3-xlib
+python-xlib>=0.33
