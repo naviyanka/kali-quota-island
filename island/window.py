@@ -78,7 +78,8 @@ class Island(QWidget):
             path = QPainterPath()
             path.addRoundedRect(QRectF(self.rect()), self.radius, self.radius)
             self.setMask(QRegion(path.toFillPolygon().toPolygon()))
-        self.panel.setGeometry(self.rect())
+        if fraction == 1:
+            self.panel.setGeometry(self.rect())
         self.panel.setVisible(fraction == 1)
         self.update()
 
@@ -92,9 +93,12 @@ class Island(QWidget):
             self.panel.pill(p, self.width(), self.height())
             if self.fraction > .4:
                 p.setOpacity((self.fraction-.4)/.6)
-                p.translate(0, (self.height()-self.cfg.expanded_height)/2)
-                self.panel.resize(self.cfg.expanded_width, self.cfg.expanded_height)
-                self.panel.render(p)
+                clip = QPainterPath()
+                clip.addRoundedRect(QRectF(self.rect()), self.radius, self.radius)
+                p.setClipPath(clip)
+                p.translate((self.width()-self.cfg.expanded_width)/2,
+                            (self.height()-self.cfg.expanded_height)/2)
+                self.panel.draw(p, self.cfg.expanded_width, self.cfg.expanded_height)
 
     def tick(self):
         self.panel.now = datetime.now(timezone.utc)

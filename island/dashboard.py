@@ -93,7 +93,10 @@ class Dashboard(QWidget):
     def paintEvent(self, event):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.scale(self.width()/360, self.height()/420)
+        self.draw(p, self.width(), self.height())
+
+    def draw(self, p, width, height):
+        p.scale(width/360, height/420)
         label(p, 20, 26, 190, "NVLabs AI Island", 17, WHITE, True)
         box(p, 207, 15, 63, 22, 11, "#31291D")
         box(p, 216, 23, 6, 6, 3, "#F6C16F")
