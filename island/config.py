@@ -19,12 +19,13 @@ class Config:
     animation_ms: int = 220
     hover: bool = False
     refresh_seconds: int = 300
+    herdr_seconds: int = 60
 
     def __post_init__(self):
         limits = dict(x_offset=(-10000, 10000), y_offset=(-10000, 10000),
                       width=(196, 320), height=(26, 48), expanded_width=(330, 720),
                       expanded_height=(390, 840), animation_ms=(0, 2000),
-                      refresh_seconds=(1, 86400))
+                      refresh_seconds=(1, 86400), herdr_seconds=(5, 3600))
         for key, (low, high) in limits.items():
             value = getattr(self, key)
             if type(value) is not int or not low <= value <= high:
