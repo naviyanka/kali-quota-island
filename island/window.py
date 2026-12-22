@@ -35,6 +35,8 @@ class Island(QWidget):
         self.setToolTip("Demo · Simulated usage")
         app = QApplication.instance()
         self.desktop = Desktop(self) if app.platformName() == "xcb" else None
+        if self.desktop and cfg.position == "overlay":
+            self.setWindowFlag(flags.X11BypassWindowManagerHint)
         self.alpha = not self.desktop or self.desktop.composite
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, self.alpha)
         self.panel = Dashboard(self)
@@ -96,6 +98,11 @@ class Island(QWidget):
     def apply_config(self, cfg):
         previous = self.cfg
         self.cfg = cfg
+        if self.desktop and previous.position != cfg.position:
+            # Changing this native flag unmaps the widget. Restore its anchored geometry.
+            self.setWindowFlag(Qt.WindowType.X11BypassWindowManagerHint, cfg.position == "overlay")
+            self.reposition()
+            self.start()
         self.panel.recolor()
         self.settings_open(False)
         if self.reader:
@@ -110,6 +117,11 @@ class Island(QWidget):
         else:
             self.timer.start(cfg.refresh_seconds*1000)
         self.update()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self.desktop and self.cfg.position == "overlay":
+            self.raise_()
 
     def start(self):
         if self.desktop:
@@ -220,8 +232,12 @@ class Island(QWidget):
                 self.clock.start(15000)
             self.panel.animate()
             if not hover:
+                if self.desktop and self.cfg.position == "overlay":
+                    self.desktop.remember_focus()
                 self.activateWindow()
         else:
+            if self.desktop:
+                self.desktop.restore_focus()
             self.clock.stop()
         self.motion.move(self.fraction, float(value), self.cfg.animation_ms)
 

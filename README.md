@@ -80,7 +80,7 @@ Position follows the primary screen. On this host the default top edge is 38 log
 
 Fresh quota samples trigger the highest newly reached level per provider and window. A higher level can alert during cooldown. A previously full window needs a fresh lower reading after its known reset for a restoration alert. No alert is inferred from the clock alone. Agent alerts use Herdr state changes. Notification history in the XDG state directory survives restarts. Delivery is best effort and requires a working notification daemon. Demo mode never sends alerts.
 
-Linux boot time and monotonic time detect sleep on the next local tick. Overdue checks run without cancelling a remaining retry delay. Below-panel positioning is the default. XFWM may clamp an overlay request to the work area. See [Phase 4 results](PHASE4.md).
+Linux boot time and monotonic time detect sleep on the next local tick. Overdue checks run without cancelling a remaining retry delay. Below-panel positioning remains the default for new configurations. On X11, select **Layout → Position → Overlay** to bypass XFWM placement and anchor both sizes to the screen edge. The deployed overlay fits the measured central separator. If the tasklist grows into this space, choose **Below panel** to return to the managed work area.
 
 ## Optional deployment
 

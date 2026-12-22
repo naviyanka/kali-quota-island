@@ -16,6 +16,7 @@ class Desktop(QObject):
         self.composite = bool(self.d.get_selection_owner(
             atom(f"_NET_WM_CM_S{self.d.get_default_screen()}")))
         self.client = None
+        self.previous_focus = None
         self.root.change_attributes(event_mask=X.PropertyChangeMask)
         self.notify = QSocketNotifier(self.d.fileno(), QSocketNotifier.Type.Read, self)
         self.notify.activated.connect(self.drain)
@@ -51,6 +52,20 @@ class Desktop(QObject):
             self.window.hide()
         elif self.window.isHidden():
             self.window.show()
+
+    def remember_focus(self):
+        # XFWM does not manage focus restoration for override-redirect windows.
+        self.previous_focus = self.d.get_input_focus().focus
+
+    def restore_focus(self):
+        target, self.previous_focus = self.previous_focus, None
+        if not hasattr(target, "id") or target.id == int(self.window.winId()):
+            return
+        current = self.d.get_input_focus().focus
+        if getattr(current, "id", None) == int(self.window.winId()):
+            target.set_input_focus(X.RevertToPointerRoot, X.CurrentTime,
+                                   onerror=error.CatchError(error.BadWindow, error.BadMatch))
+            self.d.flush()
 
     def close(self):
         self.notify.setEnabled(False)
