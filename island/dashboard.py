@@ -38,6 +38,8 @@ def status(q, accent):
     used = max(q.session, q.weekly)
     if used == 100:
         return "Exhausted", "#FF8985"
+    if used >= 90:
+        return "Critical", "#FF9557"
     if used >= 80:
         return "Warning", "#F6C16F"
     return "Available", accent

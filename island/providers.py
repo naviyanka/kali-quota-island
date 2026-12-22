@@ -7,19 +7,23 @@ from typing import Protocol
 class Quota:
     name: str
     available: bool
-    session: int | None
-    weekly: int | None
+    session: int | float | None
+    weekly: int | float | None
     session_reset: datetime | None
     weekly_reset: datetime | None
     last_success: datetime | None
     source: str
     error: str | None = None
     stale: bool = False
+    authenticated: bool | None = None
+    allowed: bool | None = None
+    retry_after: int = 0
+    extra: tuple[tuple[int | None, float, datetime | None], ...] = ()
 
     def __post_init__(self):
         for value in (self.session, self.weekly):
-            if value is not None and (type(value) is not int or not 0 <= value <= 100):
-                raise ValueError("Expected an integer percentage or None")
+            if value is not None and (type(value) not in ((int, float) if self.source == "Live" else (int,)) or not 0 <= value <= 100):
+                raise ValueError("Expected a percentage or None")
         for stamp in (self.session_reset, self.weekly_reset, self.last_success):
             if stamp is not None and (not isinstance(stamp, datetime) or stamp.utcoffset() is None):
                 raise ValueError("Expected a timezone-aware timestamp")

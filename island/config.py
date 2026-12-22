@@ -18,7 +18,7 @@ class Config:
     theme: str = "midnight"
     animation_ms: int = 220
     hover: bool = False
-    refresh_seconds: int = 60
+    refresh_seconds: int = 300
 
     def __post_init__(self):
         limits = dict(x_offset=(-10000, 10000), y_offset=(-10000, 10000),

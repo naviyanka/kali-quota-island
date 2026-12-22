@@ -1,0 +1,14 @@
+#!/usr/bin/env python3
+"""Launch a user-requested interactive Claude session with a local quota status line."""
+import json
+import os
+from pathlib import Path
+import shlex
+import sys
+
+if len(sys.argv) != 1:
+    sys.exit("Run claude-with-island from your project directory without arguments.")
+script = Path(__file__).resolve().parent / "island" / "claude_status.py"
+command = shlex.join([sys.executable, "-I", str(script)])
+settings = {"statusLine": {"type": "command", "command": command}}
+os.execlp("claude", "claude", "--settings", json.dumps(settings))
