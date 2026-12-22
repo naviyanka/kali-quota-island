@@ -8,8 +8,8 @@ from .config import write_json
 
 
 def notify(message):
-    ok, _ = QProcess.startDetached("notify-send", ["--app-name=NVLabs AI Island",
-                                  "--", "NVLabs AI Island", message])
+    ok, _ = QProcess.startDetached("notify-send", ["--app-name=Kali Quota Island",
+                                  "--", "Kali Quota Island", message])
     if not ok:
         logging.warning("Desktop notifications unavailable")
 

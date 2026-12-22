@@ -202,7 +202,7 @@ class Dashboard(QWidget):
 
     def draw(self, p, width, height):
         p.scale(width/360, height/self.logical_height())
-        label(p, 20, 24, 190, "Settings" if self.settings else "NVLabs AI Island", 16, WHITE, True)
+        label(p, 20, 24, 190, "Settings" if self.settings else "Kali Quota Island", 16, WHITE, True)
         demo = self.mode == "Demo"
         badge = "#F6C16F" if demo else GREEN
         box(p, 207, 15, 63, 22, 11, "#31291D" if demo else "#17362C")

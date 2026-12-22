@@ -1,6 +1,6 @@
-<p align="center"><img src="docs/logo.svg" width="320" alt="NVLabs AI Island logo"></p>
+<p align="center"><img src="docs/logo.svg" width="320" alt="Kali Quota Island logo"></p>
 
-<h1 align="center">NVLabs AI Island</h1>
+<h1 align="center">Kali Quota Island</h1>
 
 <p align="center">Claude Code and Codex subscription quotas, plus Herdr agent activity, in a small island at the top of your XFCE desktop.</p>
 
@@ -13,7 +13,7 @@
 
 ![Collapsed island in an XFCE top panel, simulated data](docs/screenshots/panel-collapsed.png)
 
-> Independent community project. Not affiliated with or endorsed by NVIDIA, Anthropic, OpenAI or Herdr. Product names belong to their owners.
+> Independent community project. Not affiliated with or endorsed by Kali Linux, OffSec, Anthropic, OpenAI or Herdr. Product names belong to their owners.
 
 ## Features
 
@@ -62,22 +62,22 @@ Qt also needs its xcb platform plugin and libxcb-cursor. Live data was tested wi
 
 Choose one method. Neither enables login startup.
 
-**Debian package.** Download the `.deb` and `SHA256SUMS` from [Releases](https://github.com/naviyanka/NVLabs-AI-Island/releases), then run:
+**Debian package.** Download the `.deb` and `SHA256SUMS` from [Releases](https://github.com/naviyanka/kali-quota-island/releases), then run:
 
 ```sh
 sha256sum -c SHA256SUMS
-sudo apt install ./nvlabs-ai-island_0.1.1_all.deb
+sudo apt install ./kali-quota-island_0.1.1_all.deb
 ```
 
 **User install from source.** The installer refuses to overwrite existing files.
 
 ```sh
-git clone https://github.com/naviyanka/NVLabs-AI-Island.git
-cd NVLabs-AI-Island
+git clone https://github.com/naviyanka/kali-quota-island.git
+cd kali-quota-island
 ./install.sh
 ```
 
-Start it from the application menu or run `nvlabs-ai-island`. A user install puts the command in `~/.local/bin`. To try it without installing:
+Start it from the application menu or run `kali-quota-island`. A user install puts the command in `~/.local/bin`. To try it without installing:
 
 ```sh
 ./launch.sh --demo              # Simulated data
@@ -91,11 +91,11 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for login startup and updates.
 Quit the island first by right-clicking it.
 
 ```sh
-sudo apt remove nvlabs-ai-island  # Debian package
+sudo apt remove kali-quota-island  # Debian package
 ./uninstall.sh                    # User install, from the same source version
 ```
 
-Settings, cache and logs stay in `~/.config`, `~/.cache` and `~/.local/state`, each under `nvlabs-ai-island`. If you enabled login startup, also delete `~/.config/autostart/nvlabs-ai-island.desktop`.
+Settings, cache and logs stay in `~/.config`, `~/.cache` and `~/.local/state`, each under `nvlabs-ai-island`, the project's original name. If you enabled login startup, also delete `~/.config/autostart/kali-quota-island.desktop`.
 
 ## Use
 
@@ -122,8 +122,8 @@ Sign in to the Codex CLI with your ChatGPT account. No other setup is needed. Th
 Claude Code only reports subscription limits through its status line, after a normal response. Start Claude from your project directory with the included launcher:
 
 ```sh
-~/NVLabs-AI-Island/claude-with-island          # Source checkout
-/usr/lib/nvlabs-ai-island/claude-with-island   # Debian package
+~/kali-quota-island/claude-with-island          # Source checkout
+/usr/lib/kali-quota-island/claude-with-island   # Debian package
 ```
 
 This sets a quota-only status line for that session. It does not edit your Claude settings, and it stops if you already have a custom status line. The island picks up the sample on its next refresh. Until then, Claude shows N/A.

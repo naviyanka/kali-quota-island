@@ -2,7 +2,7 @@
 
 ## 0.1.1 · 23 December 2026
 
-First public release. Release numbers follow the v0.1.0 deployment tag. The 0.4.0 entry below was an internal phase number and was never published.
+First public release, renamed from NVLabs AI Island to Kali Quota Island. Settings, cache and logs keep the original `nvlabs-ai-island` folder name, so existing settings still apply. Release numbers follow the v0.1.0 deployment tag. The 0.4.0 entry below was an internal phase number and was never published.
 
 - Added hover to expand and leave to collapse, with short delays. Hover is now the default for new configurations.
 - Added click to pin and click again to unpin. Escape unpins and collapses while the island has focus.

@@ -9,16 +9,16 @@ home = Path.home()
 data = Path(os.getenv("XDG_DATA_HOME",""))
 if not data.is_absolute():
     data = home/".local/share"
-app = home/".local/lib/nvlabs-ai-island"
-launcher = home/".local/bin/nvlabs-ai-island"
-desktop = data/"applications/nvlabs-ai-island.desktop"
+app = home/".local/lib/kali-quota-island"
+launcher = home/".local/bin/kali-quota-island"
+desktop = data/"applications/kali-quota-island.desktop"
 if any(c in str(launcher) for c in '\n\r"\\$' + chr(96) + '%'):
     sys.exit("Unsupported desktop launcher path.")
 files = {app/src:src.read_bytes() for src in (Path("launch.sh"), *Path("island").glob("*.py"),
                                               *Path("island/assets").glob("*.svg"))}
-files[launcher] = b'#!/bin/sh\nexec "$HOME/.local/lib/nvlabs-ai-island/launch.sh" "$@"\n'
-files[desktop] = Path("packaging/nvlabs-ai-island.desktop").read_text().replace(
-    "Exec=nvlabs-ai-island", f'Exec="{launcher}"').encode()
+files[launcher] = b'#!/bin/sh\nexec "$HOME/.local/lib/kali-quota-island/launch.sh" "$@"\n'
+files[desktop] = Path("packaging/kali-quota-island.desktop").read_text().replace(
+    "Exec=kali-quota-island", f'Exec="{launcher}"').encode()
 if sys.argv[1:] == ["install"]:
     for target in files:
         if target.exists() or target.is_symlink():

@@ -6,7 +6,7 @@ Only the latest release receives fixes.
 
 ## Report a vulnerability
 
-Use [private vulnerability reporting](https://github.com/naviyanka/NVLabs-AI-Island/security/advisories/new). Do not open a public issue. Include the version, steps to reproduce and the impact. Remove tokens, account details and conversation text.
+Use [private vulnerability reporting](https://github.com/naviyanka/kali-quota-island/security/advisories/new). Do not open a public issue. Include the version, steps to reproduce and the impact. Remove tokens, account details and conversation text.
 
 This is a volunteer project with no guaranteed response time.
 

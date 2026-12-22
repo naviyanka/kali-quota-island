@@ -12,7 +12,7 @@ sleep 1
 ./launch.sh --demo &
 pid=$!
 sleep 1
-wid=$(xdotool search --onlyvisible --pid "$pid" --name 'NVLabs AI Island' | head -1)
+wid=$(xdotool search --onlyvisible --pid "$pid" --name 'Kali Quota Island' | head -1)
 test -n "$wid"
 xprop -id "$wid" _NET_WM_WINDOW_TYPE _NET_WM_STATE
 xwininfo -id "$wid" -shape | grep -E 'shape|Shape'

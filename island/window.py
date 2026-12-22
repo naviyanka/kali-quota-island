@@ -29,7 +29,7 @@ class Island(QWidget):
                          flags.NoDropShadowWindowHint)
         self.cfg, self.providers = cfg, providers
         self.mode = "Live" if live else "Demo"
-        self.setWindowTitle("NVLabs AI Island · " + self.mode)
+        self.setWindowTitle("Kali Quota Island · " + self.mode)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setToolTip("Demo · Simulated usage")

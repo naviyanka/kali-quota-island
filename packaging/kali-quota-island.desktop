@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=NVLabs AI Island
+Name=Kali Quota Island
 Comment=Monitor subscription limits and Herdr activity
-Exec=nvlabs-ai-island
+Exec=kali-quota-island
 Icon=utilities-system-monitor
 Terminal=false
 Categories=System;Monitor;

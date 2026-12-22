@@ -11,7 +11,7 @@ other = QWidget()
 other.show()
 other.activateWindow()
 QTest.qWait(300)
-island = Island(Config(), [MockProvider(n, datetime.now(timezone.utc)) for n in ("Claude Code", "Codex")])
+island = Island(Config(hover=False), [MockProvider(n, datetime.now(timezone.utc)) for n in ("Claude Code", "Codex")])
 island.start()
 QTest.qWait(300)
 assert other.isActiveWindow(), "Startup took focus"

@@ -223,7 +223,7 @@ def rpc(proc):
                 return msg
         raise TimeoutError
 
-    send(id=1, method="initialize", params={"clientInfo":{"name":"nvlabs_island","version":"2.0"}})
+    send(id=1, method="initialize", params={"clientInfo":{"name":"kali_quota_island","version":"2.0"}})
     init = receive(1)
     if "error" in init:
         return init

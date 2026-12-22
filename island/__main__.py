@@ -16,17 +16,17 @@ from .live import Claude, Codex
 
 
 def main():
-    parser = argparse.ArgumentParser(description="NVLabs AI Island")
+    parser = argparse.ArgumentParser(description="Kali Quota Island")
     parser.add_argument("--demo", action="store_true")
     parser.add_argument("--scenario", choices=SCENARIOS, help="select a demo scenario")
     args = parser.parse_args()
     os.umask(0o077)
     lock = instance(folder("STATE")/"island.lock")
     if lock is None:
-        print("NVLabs AI Island is already running.")
+        print("Kali Quota Island is already running.")
         return 0
-    app = QApplication(["nvlabs-ai-island"])
-    app.setApplicationName("NVLabs AI Island")
+    app = QApplication(["kali-quota-island"])
+    app.setApplicationName("Kali Quota Island")
     reader, writer = socket.socketpair()
     writer.setblocking(False)
     signal.set_wakeup_fd(writer.fileno())
