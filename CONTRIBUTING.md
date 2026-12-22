@@ -32,3 +32,5 @@ ISOLATED_X11=$(mktemp -d) xvfb-run -a -s '-screen 0 1920x1080x24' dbus-run-sessi
 - Use simulated data in fixtures and screenshots.
 - State which distribution, desktop and display server you tested.
 - Update the README and changelog when users will notice the change.
+
+Contributions are accepted under the project license, GPL-3.0-or-later.

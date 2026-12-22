@@ -213,3 +213,9 @@ Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 ## Contributing
 
 Bug reports, fixes and results from other desktops are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
+
+## License
+
+Copyright © 2026 naviyanka. Licensed under the [GNU General Public License v3.0 or later](LICENSE). There is no warranty.
+
+PyQt6 (GPL v3) and python-xlib (LGPL v2.1 or later) are installed separately and keep their own licenses. The bundled icons and logo were drawn for this project.
