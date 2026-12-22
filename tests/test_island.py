@@ -1,12 +1,15 @@
 import os
 import tempfile
 import unittest
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ.pop("QT_QPA_PLATFORMTHEME", None)
-from PyQt6.QtCore import QPoint, QRect, Qt, QTimer
+from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, Qt, QTimer
+from PyQt6.QtGui import QEnterEvent
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
@@ -124,5 +127,74 @@ class WindowTests(unittest.TestCase):
         before = w.panel.updated
         QTest.mouseClick(w, Qt.MouseButton.LeftButton, pos=QPoint(272, 395))
         self.assertGreater(w.panel.updated, before)
-        QTest.mouseClick(w, Qt.MouseButton.LeftButton)
+
+    def pointer(self, inside):
+        if inside:
+            point = QPointF(5, 5)
+            QApplication.sendEvent(self.window, QEnterEvent(point, point, point))
+        else:
+            QApplication.sendEvent(self.window, QEvent(QEvent.Type.Leave))
+
+    def click(self):
+        QTest.mouseClick(self.window, Qt.MouseButton.LeftButton, pos=QPoint(100, 10))
+
+    def test_hover_pin_unpin(self):
+        w = self.window
+        self.pointer(True)
+        QTest.qWait(250)
+        self.assertTrue(w.expanded)
+        self.click()
+        self.pointer(False)
+        QTest.qWait(400)
+        self.assertTrue(w.expanded)
+        self.pointer(True)
+        self.click()
+        self.assertTrue(w.expanded)
+        self.pointer(False)
+        QTest.qWait(400)
+        self.assertFalse(w.expanded)
+
+    def test_brief_hover_and_brief_leave(self):
+        w = self.window
+        self.pointer(True)
+        self.pointer(False)
+        QTest.qWait(250)
+        self.assertFalse(w.expanded)
+        self.pointer(True)
+        QTest.qWait(250)
+        self.pointer(False)
+        QTest.qWait(50)
+        self.pointer(True)
+        QTest.qWait(400)
+        self.assertTrue(w.expanded)
+
+    def test_pin_from_hover_takes_focus(self):
+        w = self.window
+        w.expand(True, True)
+        with patch.object(w, "activateWindow") as activate:
+            self.click()
+        activate.assert_called_once()
+
+    def test_forced_collapse_clears_pin(self):
+        w = self.window
+        self.click()
+        w.collapse_immediately()
+        self.click()
+        self.assertTrue(w.expanded)
+
+    def test_leave_keeps_settings_open(self):
+        w = self.window
+        self.pointer(True)
+        QTest.qWait(250)
+        w.settings_open(True)
+        self.pointer(False)
+        QTest.qWait(400)
+        self.assertTrue(w.expanded and w.panel.settings)
+
+    def test_click_mode_toggles(self):
+        w = self.window
+        w.cfg = replace(w.cfg, hover=False)
+        self.click()
+        self.assertTrue(w.expanded)
+        self.click()
         self.assertFalse(w.expanded)

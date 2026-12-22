@@ -67,7 +67,20 @@ class Island(QWidget):
             self.timer.start(cfg.refresh_seconds * 1000)
         self.clock = QTimer(self)
         self.clock.timeout.connect(self.tick)
-        self.hovered = False
+        self.pinned = False
+        self.inside = False
+        self.hover_timer = QTimer(self)
+        self.hover_timer.setSingleShot(True)
+        self.hover_timer.setInterval(150)
+        self.hover_timer.timeout.connect(self.open_hover)
+        self.leave_timer = QTimer(self)
+        self.leave_timer.setSingleShot(True)
+        self.leave_timer.setInterval(300)
+        self.leave_timer.timeout.connect(self.close_hover)
+        self.countdown = QTimer(self)
+        self.countdown.setInterval(1000)
+        self.countdown.timeout.connect(self.tick)
+        self.countdown.start()
         self.monitor = None
         app.primaryScreenChanged.connect(self.bind_screen)
         self.bind_screen(app.primaryScreen())
@@ -86,7 +99,8 @@ class Island(QWidget):
     def settings_open(self, show):
         self.panel.settings = show
         if show:
-            self.hovered = False
+            self.hover_timer.stop()
+            self.leave_timer.stop()
             if self.editor is None:
                 self.editor = Settings(self)
             self.editor.populate(self.cfg)
@@ -223,7 +237,9 @@ class Island(QWidget):
         if self.expanded == value:
             return
         self.expanded = value
-        self.hovered = hover
+        self.inside = value
+        if not value:
+            self.pinned = False
         if self.panel.settings:
             self.settings_open(False)
         if value:
@@ -232,14 +248,41 @@ class Island(QWidget):
                 self.clock.start(15000)
             self.panel.animate()
             if not hover:
-                if self.desktop and self.cfg.position == "overlay":
-                    self.desktop.remember_focus()
-                self.activateWindow()
+                self.take_focus()
         else:
             if self.desktop:
                 self.desktop.restore_focus()
             self.clock.stop()
         self.motion.move(self.fraction, float(value), self.cfg.animation_ms)
+
+    def take_focus(self):
+        if self.isActiveWindow():
+            return
+        if self.desktop and self.cfg.position == "overlay":
+            self.desktop.remember_focus()
+        self.activateWindow()
+
+    def open_hover(self):
+        if self.inside and not self.pinned and not self.expanded:
+            self.expand(True, True)
+
+    def close_hover(self):
+        if not self.inside and not self.pinned and not self.panel.settings:
+            self.expand(False)
+
+    def enterEvent(self, event):
+        self.inside = True
+        self.leave_timer.stop()
+        if self.cfg.hover and not self.pinned and not self.expanded:
+            self.hover_timer.start()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self.inside = False
+        self.hover_timer.stop()
+        if self.cfg.hover and not self.pinned and self.expanded:
+            self.leave_timer.start()
+        super().leaveEvent(event)
 
     def collapse_immediately(self):
         self.expand(False)
@@ -247,26 +290,19 @@ class Island(QWidget):
         self.panel.motion.stop()
         self.layout_frame(0.)
 
-    def enterEvent(self, event):
-        if self.cfg.hover and not self.expanded:
-            self.expand(True, True)
-
-    def leaveEvent(self, event):
-        if self.hovered:
-            self.expand(False)
-
     def changeEvent(self, event):
         if event.type() == QEvent.Type.ActivationChange and not self.isActiveWindow():
-            if getattr(self, "expanded", False):
+            if getattr(self, "expanded", False) and not self.pinned:
                 self.expand(False)
         super().changeEvent(event)
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key.Key_Escape:
-            if self.panel.settings:
-                self.settings_open(False)
-            else:
-                self.expand(False)
+            self.pinned = False
+            self.hover_timer.stop()
+            self.leave_timer.stop()
+            self.settings_open(False)
+            self.collapse_immediately()
         else:
             super().keyPressEvent(event)
 
@@ -287,6 +323,7 @@ class Island(QWidget):
         y = event.position().y()*height/self.height()
         row_y = y - self.panel.activity_top()
         if self.expanded and x >= 300 and y <= 50:
+            self.take_focus()
             self.settings_open(not self.panel.settings)
         elif self.panel.settings:
             return
@@ -305,5 +342,17 @@ class Island(QWidget):
         elif self.expanded and not self.panel.settings and x >= 240 and y >= height-45:
             self.refresh()
             self.panel.animate()
+        elif self.pinned:
+            self.pinned = False
+            if not self.cfg.hover:
+                self.expand(False)
+            elif not self.inside:
+                self.leave_timer.start()
         else:
-            self.expand(not self.expanded)
+            self.pinned = True
+            self.hover_timer.stop()
+            self.leave_timer.stop()
+            if self.expanded:
+                self.take_focus()
+            else:
+                self.expand(True)

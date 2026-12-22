@@ -18,7 +18,7 @@ From the project directory, run as your desktop user.
 
 A second launch exits while another instance holds the user state lock. Demo scenarios include normal, [warning](screenshots/warning.png), [exhausted](screenshots/exhausted.png), [offline](screenshots/offline.png), [stale](screenshots/stale.png) and [unknown](screenshots/unknown.png).
 
-- Click to expand or collapse. Escape collapses while focused. Right-click to quit.
+- Hover to expand, leave to collapse. Click to pin open and take focus, click again to unpin. With hover off, click expands or collapses. Escape unpins and collapses while focused. Right-click to quit.
 - The gear opens the editor. Apply saves and updates the island. Defaults fills the editor, and Cancel discards changes. Hover for authentication state, each provider’s observation time and extra quota windows. The footer shows the newest successful sample across visible providers. The Live badge identifies the mode. Each card reports its own state.
 - Refresh requests eligible providers. Live checks have a 30-second minimum interval. Failed checks back off exponentially up to one hour or the configured interval if longer. A longer provider retry delay wins when the CLI exposes it. Manual refresh cannot skip the wait. Demo refresh replays the simulation.
 
@@ -70,7 +70,7 @@ The first launch creates `~/.config/nvlabs-ai-island/config.json`. Use the gear 
 | cooldown | 300 | 0–86400 seconds for repeat alerts of the same type |
 | theme | midnight | midnight or slate |
 | animation_ms | 220 | 0–2000. Zero disables animation. Bars use twice the window duration |
-| hover | false | Boolean. When true, entering opens without requesting focus and leaving closes |
+| hover | true | Boolean. When true, entering opens without requesting focus and leaving closes unless pinned or editing settings |
 | herdr_seconds | 60 | Session discovery and fallback reconciliation, integer 5–3600 |
 | refresh_seconds | 300 | Integer 1–86400. Live minimum 30. Existing config values are preserved |
 

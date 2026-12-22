@@ -20,7 +20,7 @@ class Config:
     expanded_height: int = 420
     theme: str = "midnight"
     animation_ms: int = 220
-    hover: bool = False
+    hover: bool = True
     refresh_seconds: int = 300
     herdr_seconds: int = 60
 
