@@ -1,6 +1,6 @@
 # NVLabs AI Island
 
-A native PyQt6 desktop quota display for XFCE on X11. Live mode shows five-hour subscription usage. Claude needs an opt-in status-line sample. Herdr stays simulated. The images below show Phase 1 demo data.
+A native PyQt6 desktop quota display for XFCE on X11. Live mode shows five-hour subscription usage. Claude needs an opt-in status-line sample. Live mode reads local Herdr activity. The images below show Phase 1 demo data.
 
 ![Collapsed island](screenshots/collapsed.png)
 
@@ -32,15 +32,23 @@ Run one instance at a time. Demo scenarios include normal, [warning](screenshots
 ~/nvlabs-ai-island/claude-with-island
 ```
 
-The launcher sets a quota-only status-line command for that session. It replaces any custom status line for that run and produces no terminal text of its own. It passes no prompts and leaves other sessions and settings files alone. Use Claude as usual. The island reads the sample on the next refresh. No sample means N/A. Refresh cannot force Claude to emit a new sample. The observation time is when the status line delivered the values, which can repeat between responses. The island does not query the interactive /usage page.
+The launcher sets a quota-only status-line command for that session. It declines to launch if it detects an existing status line in user, project, local or standard managed settings. The bridge produces no terminal text of its own. It passes no prompts and leaves other sessions and settings files alone. Use Claude as usual. The island reads the sample on the next refresh. No sample means N/A. Refresh cannot force Claude to emit a new sample. The observation time is when the status line delivered the values, which can repeat between responses. The island does not query the interactive /usage page.
 
 The bridge stores only numeric percentages, reset epochs and observation time in a mode-0600 file under the XDG cache directory. Samples are local to the desktop user and shared across sessions. Remove claude.json before switching accounts. Cached windows expire at reset or after one hour, whichever comes first. Old samples are ignored, and the next valid sample replaces the file. Codex snapshots exist only in process memory. See [Phase 2 results and limitations](PHASE2.md).
+
+### Herdr activity
+
+The live dashboard shows three agents per page. Click the **Herdr header** to cycle through agent pages and sessions, including stopped sessions. Click an agent row to focus that pane inside Herdr. This explicit action can mark a completion seen. It does not activate a separate desktop window, start a session or send keys. The workspace-qualified pane ID appears next to the agent kind. Hover for focused workspace, counts and last activity availability.
+
+Herdr supplies the status. Working and Idle reflect its reports. Input needed means an approval or a question. Completed means Herdr reported done. The right column shows quota availability. Only a fresh provider permission can confirm Available. Claude usage percentages alone cannot establish that permission. Missing information stays Unknown.
+
+Session discovery runs independently from quota refresh. Live activity uses Herdr's local socket events plus periodic metadata reconciliation. No remote machine or terminal output is requested. Demo mode retains the simulated default session and never contacts Herdr. See [Phase 3 verification](PHASE3.md).
 
 ## Dependencies
 
 The assessed host already has the required packages. Use the desktop's Python 3.14 with Kali packages python3-pyqt6, python3-pyqt6.qtsvg and python3-xlib. Tested versions are 6.12.0-2, 6.12.0-2 and 1.0-1 respectively. Qt needs the xcb platform plugin and its libraries including libxcb-cursor. Text uses DejaVu Sans and system glyph fallback. The two original SVG assets are bundled.
 
-For a separate Python environment with Qt-compatible system libraries, use the dependency list in requirements.txt. Only the system packages were tested here. Live checks use codex 0.179.0 and claude 2.1.356 on PATH. Each CLI handles its own login. Demo needs neither CLI.
+For a separate Python environment with Qt-compatible system libraries, use the dependency list in requirements.txt. Only the system packages were tested here. Live checks use codex 0.179.0, claude 2.1.356 and herdr 0.9.5 on PATH. Demo needs none of these CLIs.
 
 ## Configuration
 
@@ -55,6 +63,7 @@ The first launch creates `~/.config/nvlabs-ai-island/config.json`. Edit the JSON
 | theme | midnight | midnight or slate |
 | animation_ms | 220 | 0–2000. Zero disables animation. Bars use twice the window duration |
 | hover | false | Boolean. When true, entering opens without requesting focus and leaving closes |
+| herdr_seconds | 60 | Session discovery and fallback reconciliation, integer 5–3600 |
 | refresh_seconds | 300 | Integer 1–86400. Live minimum 30. Existing config values are preserved |
 
 Position follows the primary screen. On this host the default top edge is 38 logical pixels. See [environment assessment](ASSESSMENT.md) and [Phase 1 verification](PHASE1.md).
@@ -83,6 +92,7 @@ The stress run measures process CPU and Linux resident memory during idle and 15
 - `island/__main__.py` wires together the application, settings and mock providers.
 - `providers.py` defines the provider protocol, immutable quota snapshots and reset arithmetic.
 - `live.py` handles CLI adapters and safe parsing. `claude_status.py` filters status-line input. `monitor.py` schedules independent workers and expiry.
+- `herdr.py` handles local session discovery, metadata subscriptions and user-requested focus.
 - `config.py` manages XDG locations, validation and local logs.
 - `window.py`, `dashboard.py` and `motion.py` handle geometry, custom painting, interactions and animation.
 - `x11.py` listens for window manager property and lifecycle events through a Qt socket notifier. It uses no input grabs, global input listeners, polling subprocesses or screen reservations.
